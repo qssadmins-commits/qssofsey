@@ -14,24 +14,57 @@
     <meta property="og:image" content="https://qssofsey.com/qss_logo.png" />
     <meta name="twitter:card" content="summary" />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=Amiri:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=4" />
-    <script src="js/components/theme.js?v=2"></script>
-    <script type="module" src="js/components/nav.js?v=2"></script>
-    <script type="module" src="js/components/reveal.js?v=2"></script>
+    <link rel="stylesheet" href="style.css?v=10" />
+    <script src="js/components/theme.js?v=4"></script>
+    <script type="module" src="js/components/nav.js?v=4"></script>
+    <script type="module" src="js/components/reveal.js?v=4"></script>
     <script type="module">
       import { db } from "./js/firebase-config.js";
       import { collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
       function escapeHTML(str){return String(str==null?"":str).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
+      const CATEGORY_LABELS = { lecture: "Lecture", fundraiser: "Fundraiser", youth: "Youth", class: "Class", general: "Announcement" };
+
+      function eventDateParts(d) {
+        if (d.date) {
+          const dt = new Date(d.date + "T00:00:00");
+          if (!isNaN(dt)) {
+            return {
+              weekday: dt.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase(),
+              day: dt.getDate(),
+              month: dt.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
+            };
+          }
+        }
+        // Fallback for older entries saved with separate day/month text fields
+        return { weekday: "", day: escapeHTML(d.day || ""), month: escapeHTML(d.month || "") };
+      }
+
+      function clockIcon() { return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>' }
+      function pinIcon() { return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.3 7-11.5A7 7 0 0 0 5 9.5C5 14.7 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.3"/></svg>' }
+
+      function renderEventCard(doc) {
+        const d = doc.data();
+        const { weekday, day, month } = eventDateParts(d);
+        const cat = (d.category || "general").toLowerCase();
+        const catLabel = CATEGORY_LABELS[cat] || CATEGORY_LABELS.general;
+        const image = d.image ? `<div class="event-image"><img src="${escapeHTML(d.image)}" alt="" loading="lazy" onerror="this.parentElement.style.display='none'" /></div>` : "";
+        const metaItems = [
+          `<span class="event-meta-item">${clockIcon()} ${escapeHTML(d.time || "TBD")}</span>`,
+          d.location ? `<span class="event-meta-item">${pinIcon()} ${escapeHTML(d.location)}</span>` : "",
+        ].join("");
+        return `<article class="event-card" data-cat="${cat}">${image}<div class="event-header-date"><div class="event-date-block">${weekday ? `<span class="event-weekday">${weekday}</span>` : ""}<div class="event-day">${day}</div><div class="event-month">${month}</div></div><span class="event-tag">${catLabel}</span></div><div class="event-body"><h3 class="event-title">${escapeHTML(d.title)}</h3><div class="event-meta-row">${metaItems}</div><p class="event-desc">${escapeHTML(d.desc)}</p></div></article>`;
+      }
+
       document.addEventListener("DOMContentLoaded",()=>{
         onSnapshot(query(collection(db,"events"),orderBy("createdAt","desc")),snap=>{
           const container=document.getElementById("events-grid-container");
-          if(snap.empty){container.innerHTML='<p style="text-align:center;color:var(--text-muted);grid-column:1/-1;padding:3rem 0;font-style:italic;">No scheduled events listed at this time.</p>';return}
-          container.innerHTML=snap.docs.map(doc=>{const d=doc.data();return`<article class="event-card"><div class="event-header-date"><div class="event-day">${escapeHTML(d.day)}</div><div class="event-month">${escapeHTML(d.month)}</div></div><div class="event-body"><h3 class="event-title">${escapeHTML(d.title)}</h3><div class="event-meta"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> ${escapeHTML(d.time||"TBD")}</div><p class="event-desc">${escapeHTML(d.desc)}</p></div></article>`}).join("")});
+          if(snap.empty){container.innerHTML='<p class="empty-state-msg">No scheduled events listed at this time.</p>';return}
+          container.innerHTML=snap.docs.map(renderEventCard).join("")});
         onSnapshot(query(collection(db,"classes"),orderBy("createdAt","desc")),snap=>{
           const container=document.getElementById("classes-grid-container");
-          if(snap.empty){container.innerHTML='<p style="text-align:center;color:var(--text-muted);grid-column:1/-1;padding:3rem 0;font-style:italic;">No classes registered at this time.</p>';return}
+          if(snap.empty){container.innerHTML='<p class="empty-state-msg">No classes registered at this time.</p>';return}
           container.innerHTML=snap.docs.map(doc=>{const d=doc.data();return`<article class="class-card"><div class="class-body"><h3 class="class-title">${escapeHTML(d.title)}</h3><div class="class-meta"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg> ${escapeHTML(d.meta)}</div><p class="class-desc">${escapeHTML(d.desc)}</p></div></article>`}).join("")});
       });
     </script>
@@ -54,16 +87,47 @@
     <main id="main-content" class="container page-wrapper">
       <div class="bismillah-header" lang="ar" aria-label="In the name of Allah">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
       <section aria-labelledby="events-heading">
-        <span class="eyebrow" style="text-align:center;display:block">Timetables</span>
+        <span class="eyebrow eyebrow-center">Timetables</span>
         <h1 class="section-title" id="events-heading">Upcoming Gatherings</h1>
         <div class="section-rule" aria-hidden="true"><span class="section-rule-line"></span><span class="section-rule-glyph">◆</span><span class="section-rule-line"></span></div>
         <div id="events-grid-container" class="events-grid" aria-live="polite" aria-label="Events list"></div>
       </section>
-      <section style="margin-top:5rem" id="classes" aria-labelledby="classes-heading">
-        <span class="eyebrow" style="text-align:center;display:block">Knowledge Streams</span>
+      <section class="section-spacer-top" id="classes" aria-labelledby="classes-heading">
+        <span class="eyebrow eyebrow-center">Knowledge Streams</span>
         <h2 class="section-title" id="classes-heading">Educational Classes</h2>
         <div class="section-rule" aria-hidden="true"><span class="section-rule-line"></span><span class="section-rule-glyph">◆</span><span class="section-rule-line"></span></div>
         <div id="classes-grid-container" class="classes-grid" aria-live="polite" aria-label="Classes list"></div>
+      </section>
+      <section class="madressa-section" id="madressa" aria-labelledby="madressa-heading">
+        <span class="eyebrow eyebrow-center">For Our Children</span>
+        <h2 class="section-title" id="madressa-heading">Madressa</h2>
+        <div class="section-rule" aria-hidden="true"><span class="section-rule-line"></span><span class="section-rule-glyph">◆</span><span class="section-rule-line"></span></div>
+        <div class="madressa-grid">
+          <div class="content-card">
+            <h3 class="card-heading">Islamic Studies for Children</h3>
+            <p class="body-secondary">Our Madressa provides young learners with a solid foundation in Qur'aan recitation (Tajweed), memorisation, Arabic reading, Aqeedah, and basic Islamic manners — taught in a structured, age-appropriate environment by qualified teachers.</p>
+            <div class="madressa-schedule">
+              <div class="madressa-schedule-group">
+                <h4 class="madressa-schedule-label">Boys</h4>
+                <div class="info-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> Wednesday · After Asr</div>
+                <div class="info-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> Saturday · 9:30 AM – 12:00 PM</div>
+              </div>
+              <div class="madressa-schedule-group">
+                <h4 class="madressa-schedule-label">Girls</h4>
+                <div class="info-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg> Saturday · 9:15 AM – 11:30 AM</div>
+              </div>
+            </div>
+            <div class="madressa-info-list">
+              <div class="info-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-1.6 1.4-2.4 3-2.4 4.4A2.4 2.4 0 0 0 12 9.8a2.4 2.4 0 0 0 2.4-2.4C14.4 6 13.6 4.4 12 3Z"/><path d="M4 21v-6a3 3 0 0 1 3-3h1M20 21v-6a3 3 0 0 0-3-3h-1M9 21v-5a3 3 0 0 1 3-3 3 3 0 0 1 3 3v5"/><path d="M2 21h20M4 12V9M20 12V9"/></svg> Ages 5+, grouped by level</div>
+              <div class="info-chip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 3.5h3.2l1.6 4-2 1.6a12.5 12.5 0 0 0 5.6 5.6l1.6-2 4 1.6v3.2a1.5 1.5 0 0 1-1.6 1.5A17.5 17.5 0 0 1 3 5.1a1.5 1.5 0 0 1 1.5-1.6Z"/></svg> Held at the Masjid, Mont Fleuri</div>
+            </div>
+          </div>
+          <div class="content-card madressa-cta-card">
+            <h3 class="card-heading card-heading--tight">Enrol Your Child</h3>
+            <p class="card-subtext">Places are limited each term. Get in touch and we'll guide you through registration.</p>
+            <a href="contact.html" class="btn-primary btn-full">Enquire About Enrolment</a>
+          </div>
+        </div>
       </section>
     </main>
     <div class="geo-band" aria-hidden="true"></div>

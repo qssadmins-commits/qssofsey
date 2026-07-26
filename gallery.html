@@ -14,10 +14,10 @@
     <meta property="og:image" content="https://qssofsey.com/qss_logo.png" />
     <meta name="twitter:card" content="summary" />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=Amiri:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=4" />
-    <script src="js/components/theme.js?v=2"></script>
-    <script type="module" src="js/components/nav.js?v=2"></script>
-    <script type="module" src="js/components/reveal.js?v=2"></script>
+    <link rel="stylesheet" href="style.css?v=10" />
+    <script src="js/components/theme.js?v=4"></script>
+    <script type="module" src="js/components/nav.js?v=4"></script>
+    <script type="module" src="js/components/reveal.js?v=4"></script>
     <script type="module">
       import { db } from "./js/firebase-config.js";
       import { collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -30,7 +30,7 @@
         if(triggerEl)triggerEl.classList.add("active");
         const container=document.getElementById("gallery-grid-container");
         const filtered=tag==="all"?allMediaItems:allMediaItems.filter(i=>i.category===tag);
-        if(filtered.length===0){container.innerHTML='<p style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:3rem 0;font-style:italic;">No photos in this category yet.</p>';return}
+        if(filtered.length===0){container.innerHTML='<p class="empty-state-msg">No photos in this category yet.</p>';return}
         container.innerHTML=filtered.map(item=>`<div class="gallery-item">${item.url?`<img src="${escapeHTML(item.url)}" class="gallery-image-render" alt="${item.caption?escapeHTML(item.caption)+" — community photo":"Community photo"}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\\'gallery-placeholder\\'><div class=\\'gallery-item-icon\\'>🖼️</div><div class=\\'gallery-item-text\\'>Image unavailable</div></div>'" />`:`<div class="gallery-placeholder"><div class="gallery-item-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></div><div class="gallery-item-text">Photo</div></div>`}${item.caption?`<div class="gallery-caption">${escapeHTML(item.caption)}</div>`:""}</div>`).join("")};
 
       document.addEventListener("DOMContentLoaded",()=>{const allBtn=document.querySelector(".gallery-filters button");onSnapshot(query(collection(db,"gallery"),orderBy("createdAt","desc")),snap=>{allMediaItems=snap.docs.map(doc=>doc.data());filterGallery("all",allBtn)})});
@@ -51,7 +51,7 @@
       </div>
     </nav>
     <main id="main-content" class="container page-wrapper">
-      <span class="eyebrow" style="text-align:center;display:block">Media Records</span>
+      <span class="eyebrow eyebrow-center">Media Records</span>
       <h1 class="section-title">Community Photo Wall</h1>
       <div class="section-rule" aria-hidden="true"><span class="section-rule-line"></span><span class="section-rule-glyph">◆</span><span class="section-rule-line"></span></div>
       <div class="gallery-filters" role="group" aria-label="Filter gallery by category">

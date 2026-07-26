@@ -7,10 +7,10 @@
     <title>Management Dashboard — QSS</title>
     <meta name="robots" content="noindex, nofollow" />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=Amiri:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="style.css?v=4" />
-    <script src="js/components/theme.js?v=2"></script>
-    <script type="module" src="js/components/nav.js?v=2"></script>
-    <script type="module" src="js/components/reveal.js?v=2"></script>
+    <link rel="stylesheet" href="style.css?v=10" />
+    <script src="js/components/theme.js?v=4"></script>
+    <script type="module" src="js/components/nav.js?v=4"></script>
+    <script type="module" src="js/components/reveal.js?v=4"></script>
     <script type="module">
       import { db, storage, auth } from "./js/firebase-config.js";
       import { doc, setDoc, collection, addDoc, deleteDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -20,6 +20,7 @@
       function escapeHTML(str) { return String(str == null ? "" : str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) }
 
       let selectedFile = null;
+      let selectedEventFile = null;
       let listenersActive = false;
 
       onAuthStateChanged(auth, user => {
@@ -56,12 +57,13 @@
           if (data.iqamah) Object.keys(data.iqamah).forEach(key => { const el = document.getElementById(`inp-iq-${key}`); if (el) el.value = data.iqamah[key] });
           if (data.jumuah) document.getElementById("inp-jumuah").value = data.jumuah;
         });
-        onSnapshot(query(collection(db, "events"), orderBy("createdAt", "asc")), snap => { const c = document.getElementById("admin-events-list"); if (!c) return; c.innerHTML = snap.docs.map(d => `<div class="admin-list-item"><span><strong>${escapeHTML(d.data().title)}</strong> — ${escapeHTML(d.data().day)} ${escapeHTML(d.data().month)}</span><button onclick="deleteItem('events','${d.id}')" class="admin-remove-btn" aria-label="Remove ${escapeHTML(d.data().title)}">Remove</button></div>`).join("") || '<p class="admin-empty">No events added yet.</p>' });
+        onSnapshot(query(collection(db, "events"), orderBy("createdAt", "asc")), snap => { const c = document.getElementById("admin-events-list"); if (!c) return; c.innerHTML = snap.docs.map(d => { const ev = d.data(); const dateLabel = ev.date ? new Date(ev.date + "T00:00:00").toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : `${escapeHTML(ev.day || "")} ${escapeHTML(ev.month || "")}`; return `<div class="admin-list-item"><span><strong>${escapeHTML(ev.title)}</strong> — ${dateLabel}${ev.location ? " · " + escapeHTML(ev.location) : ""}</span><button onclick="deleteItem('events','${d.id}','${ev.storagePath || ""}')" class="admin-remove-btn" aria-label="Remove ${escapeHTML(ev.title)}">Remove</button></div>` }).join("") || '<p class="admin-empty">No events added yet.</p>' });
         onSnapshot(query(collection(db, "classes"), orderBy("createdAt", "asc")), snap => { const c = document.getElementById("admin-classes-list"); if (!c) return; c.innerHTML = snap.docs.map(d => `<div class="admin-list-item"><span><strong>${escapeHTML(d.data().title)}</strong></span><button onclick="deleteItem('classes','${d.id}')" class="admin-remove-btn" aria-label="Remove ${escapeHTML(d.data().title)}">Remove</button></div>`).join("") || '<p class="admin-empty">No classes registered yet.</p>' });
-        onSnapshot(query(collection(db, "gallery"), orderBy("createdAt", "desc")), snap => { const c = document.getElementById("admin-gallery-list"); if (!c) return; if (snap.empty) { c.innerHTML = '<p class="admin-empty">No photos uploaded yet.</p>'; return } c.innerHTML = snap.docs.map(d => `<div class="admin-list-item"><div style="display:flex;align-items:center;gap:0.85rem;flex:1;min-width:0;">${d.data().url ? `<img src="${escapeHTML(d.data().url)}" style="width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0;" onerror="this.style.display='none'" alt="" />` : `<div style="width:48px;height:48px;background:var(--bg-mid);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.2rem;" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 16-5.5-5.5L4 21"/></svg></div>`}<div style="min-width:0;"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.9rem;color:var(--text-primary);">${escapeHTML(d.data().caption || "Untitled")}</div><div style="color:var(--text-muted);font-size:0.73rem;text-transform:uppercase;letter-spacing:0.06em;">${escapeHTML(d.data().category || "uncategorised")}</div></div></div><button onclick="deleteItem('gallery','${d.id}','${d.data().storagePath || ""}')" class="admin-remove-btn" aria-label="Remove photo ${escapeHTML(d.data().caption || "")}">Remove</button></div>`).join("") });
+        onSnapshot(query(collection(db, "gallery"), orderBy("createdAt", "desc")), snap => { const c = document.getElementById("admin-gallery-list"); if (!c) return; if (snap.empty) { c.innerHTML = '<p class="admin-empty">No photos uploaded yet.</p>'; return } c.innerHTML = snap.docs.map(d => `<div class="admin-list-item"><div class="admin-thumb-row">${d.data().url ? `<img src="${escapeHTML(d.data().url)}" class="admin-thumb" onerror="this.style.display='none'" alt="" />` : `<div class="admin-thumb-placeholder" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m21 16-5.5-5.5L4 21"/></svg></div>`}<div class="admin-thumb-meta"><div class="admin-thumb-title">${escapeHTML(d.data().caption || "Untitled")}</div><div class="admin-thumb-tag">${escapeHTML(d.data().category || "uncategorised")}</div></div></div><button onclick="deleteItem('gallery','${d.id}','${d.data().storagePath || ""}')" class="admin-remove-btn" aria-label="Remove photo ${escapeHTML(d.data().caption || "")}">Remove</button></div>`).join("") });
       }
 
       window.onGalleryFileChange = function (input) { const file = input.files[0]; if (!file) return; selectedFile = file; const preview = document.getElementById("gal-preview"); const reader = new FileReader(); reader.onload = e => { document.getElementById("gal-preview-img").src = e.target.result; document.getElementById("gal-preview-name").textContent = file.name; preview.style.display = "flex" }; reader.readAsDataURL(file) };
+      window.onEventFileChange = function (input) { const file = input.files[0]; if (!file) return; selectedEventFile = file; const preview = document.getElementById("evt-preview"); const reader = new FileReader(); reader.onload = e => { document.getElementById("evt-preview-img").src = e.target.result; document.getElementById("evt-preview-name").textContent = file.name; preview.style.display = "flex" }; reader.readAsDataURL(file) };
       window.uploadGalleryPhoto = async function () { if (!selectedFile) return alert("Please choose a photo first."); const caption = document.getElementById("gal-caption").value.trim(); const category = document.getElementById("gal-category").value; const fileName = `gallery/${Date.now()}_${selectedFile.name.replace(/\s+/g, "_")}`; const storageRef = ref(storage, fileName); const uploadTask = uploadBytesResumable(storageRef, selectedFile); const progressWrap = document.getElementById("gal-progress-wrap"); const progressFill = document.getElementById("gal-progress-fill"); const progressLabel = document.getElementById("gal-progress-label"); const uploadBtn = document.getElementById("gal-upload-btn"); progressWrap.style.display = "block"; uploadBtn.disabled = true; uploadBtn.textContent = "Uploading…"; uploadTask.on("state_changed", snapshot => { const pct = Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100); progressFill.style.width = pct + "%"; progressLabel.textContent = `Uploading… ${pct}%` }, error => { alert("Upload failed: " + error.message); progressWrap.style.display = "none"; uploadBtn.disabled = false; uploadBtn.textContent = "Upload Photo" }, async () => { const downloadURL = await getDownloadURL(uploadTask.snapshot.ref); await addDoc(collection(db, "gallery"), { url: downloadURL, storagePath: fileName, caption, category, createdAt: Date.now() }); selectedFile = null; document.getElementById("gal-file-input").value = ""; document.getElementById("gal-caption").value = ""; document.getElementById("gal-category").value = "masjid"; document.getElementById("gal-preview").style.display = "none"; progressWrap.style.display = "none"; progressFill.style.width = "0%"; uploadBtn.disabled = false; uploadBtn.textContent = "Upload Photo"; alert("✅ Photo uploaded successfully!") }) };
       window.saveAdminPrayers = async function () {
         const list = [{ key: "fajr", en: "Fajr", ar: "الفجر", time: document.getElementById("inp-fajr").value }, { key: "sunrise", en: "Sunrise", ar: "الشروق", time: document.getElementById("inp-sunrise").value }, { key: "dhuhr", en: "Dhuhr", ar: "الظهر", time: document.getElementById("inp-dhuhr").value }, { key: "asr", en: "Asr", ar: "العصر", time: document.getElementById("inp-asr").value }, { key: "maghrib", en: "Maghrib", ar: "المغرب", time: document.getElementById("inp-maghrib").value }, { key: "isha", en: "Isha", ar: "العشاء", time: document.getElementById("inp-isha").value }];
@@ -69,7 +71,54 @@
         const jumuahTime = document.getElementById("inp-jumuah").value;
         try { await setDoc(doc(db, "site", "prayers"), { list, iqamah, jumuah: jumuahTime }); alert("Prayer timings saved successfully!") } catch (e) { alert("Error saving prayer times.") }
       };
-      window.addAdminEvent = async function () { const title = document.getElementById("evt-title").value.trim(); const day = document.getElementById("evt-day").value.trim(); const month = document.getElementById("evt-month").value.trim(); const time = document.getElementById("evt-time").value.trim(); const desc = document.getElementById("evt-desc").value.trim(); if (!title || !day || !month) return alert("Please fill in title and date."); try { await addDoc(collection(db, "events"), { title, day, month, time, desc, createdAt: Date.now() }); ["evt-title", "evt-day", "evt-month", "evt-time", "evt-desc"].forEach(id => document.getElementById(id).value = ""); alert("Event added successfully.") } catch (e) { alert("Error adding event.") } };
+      window.addAdminEvent = async function () {
+        const title = document.getElementById("evt-title").value.trim();
+        const date = document.getElementById("evt-date").value;
+        const time = document.getElementById("evt-time").value.trim();
+        const location = document.getElementById("evt-location").value.trim();
+        const category = document.getElementById("evt-category").value;
+        const desc = document.getElementById("evt-desc").value.trim();
+        if (!title || !date) return alert("Please fill in title and date.");
+        const submitBtn = document.getElementById("evt-submit-btn");
+        submitBtn.disabled = true;
+        try {
+          let image = null, storagePath = null;
+          if (selectedEventFile) {
+            submitBtn.textContent = "Uploading photo…";
+            const fileName = `events/${Date.now()}_${selectedEventFile.name.replace(/\s+/g, "_")}`;
+            const storageRef = ref(storage, fileName);
+            const uploadTask = uploadBytesResumable(storageRef, selectedEventFile);
+            const progressWrap = document.getElementById("evt-progress-wrap");
+            const progressFill = document.getElementById("evt-progress-fill");
+            const progressLabel = document.getElementById("evt-progress-label");
+            progressWrap.style.display = "block";
+            await new Promise((resolve, reject) => {
+              uploadTask.on("state_changed", snapshot => {
+                const pct = Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100);
+                progressFill.style.width = pct + "%";
+                progressLabel.textContent = `Uploading… ${pct}%`;
+              }, reject, resolve);
+            });
+            image = await getDownloadURL(uploadTask.snapshot.ref);
+            storagePath = fileName;
+            progressWrap.style.display = "none";
+            progressFill.style.width = "0%";
+          }
+          submitBtn.textContent = "Saving…";
+          await addDoc(collection(db, "events"), { title, date, time, location, category, desc, image, storagePath, createdAt: Date.now() });
+          ["evt-title", "evt-date", "evt-time", "evt-location", "evt-desc"].forEach(id => document.getElementById(id).value = "");
+          document.getElementById("evt-category").value = "general";
+          document.getElementById("evt-file-input").value = "";
+          document.getElementById("evt-preview").style.display = "none";
+          selectedEventFile = null;
+          alert("Event added successfully.");
+        } catch (e) {
+          alert("Error adding event.");
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Add Event";
+        }
+      };
       window.addAdminClass = async function () { const title = document.getElementById("cls-title").value.trim(); const meta = document.getElementById("cls-meta").value.trim(); const desc = document.getElementById("cls-desc").value.trim(); if (!title) return alert("Please enter a title."); try { await addDoc(collection(db, "classes"), { title, meta, desc, createdAt: Date.now() }); ["cls-title", "cls-meta", "cls-desc"].forEach(id => document.getElementById(id).value = ""); alert("Class registered.") } catch (e) { alert("Error registering class.") } };
       window.deleteItem = async function (colName, id, storagePath) { if (!confirm("Remove this item?")) return; try { await deleteDoc(doc(db, colName, id)); if (storagePath) { try { await deleteObject(ref(storage, storagePath)) } catch (_) { } } alert("Removed.") } catch (e) { alert("Error removing item.") } };
       window.switchAdminTab = function (tabId, btn) { document.querySelectorAll(".admin-sidebar-btn").forEach(b => b.classList.remove("active")); document.querySelectorAll(".admin-panel-section").forEach(s => s.classList.remove("active")); btn.classList.add("active"); document.getElementById(tabId).classList.add("active") };
@@ -89,20 +138,20 @@
       </div>
     </nav>
     <main id="main-content" class="container page-wrapper">
-      <span class="eyebrow" style="text-align:center;display:block">Masjid Authority</span>
+      <span class="eyebrow eyebrow-center">Masjid Authority</span>
       <h1 class="section-title">Management Dashboard</h1>
       <div class="section-rule" aria-hidden="true"><span class="section-rule-line"></span><span class="section-rule-glyph">◆</span><span class="section-rule-line"></span></div>
       <div id="admin-auth-pane" class="content-card admin-auth-container">
-        <h2 style="font-family:'Cormorant Garamond',serif;text-align:center;margin-bottom:0.4rem;color:var(--text-primary);font-size:1.4rem;font-weight:600">Secure Verification</h2>
-        <p style="text-align:center;color:var(--text-muted);font-size:0.88rem;margin-bottom:1.5rem">Sign in with your admin account to continue.</p>
-        <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:1.25rem">
+        <h2 class="card-heading admin-auth-heading">Secure Verification</h2>
+        <p class="card-subtext admin-auth-subtext">Sign in with your admin account to continue.</p>
+        <div class="field-stack">
           <input type="email" id="admin-email" name="email" placeholder="Admin Email" autocomplete="username" aria-label="Admin email" />
           <input type="password" id="admin-passcode" name="passcode" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter')handleAdminLogin();" aria-label="Admin password" />
         </div>
-        <button onclick="handleAdminLogin()" class="btn-primary" style="width:100%">Sign In</button>
+        <button onclick="handleAdminLogin()" class="btn-primary btn-full">Sign In</button>
       </div>
-      <div id="admin-dashboard-pane" style="display:none" aria-label="Admin dashboard">
-        <div style="display:flex;justify-content:flex-end;margin-bottom:1rem">
+      <div id="admin-dashboard-pane" class="admin-dashboard-pane" aria-label="Admin dashboard">
+        <div class="toolbar-end">
           <button onclick="handleAdminLogout()" class="btn-outline">Sign Out</button>
         </div>
         <div class="admin-grid-layout">
@@ -114,59 +163,76 @@
           </aside>
           <div class="content-card">
             <section id="panel-prayers" class="admin-panel-section active" aria-labelledby="panel-prayers-heading">
-              <h2 id="panel-prayers-heading" style="font-family:'Cormorant Garamond',serif;color:var(--text-primary);margin-bottom:0.35rem;font-size:1.3rem;font-weight:600">Update Prayer Timings</h2>
-              <p style="color:var(--text-muted);font-size:0.85rem;margin-bottom:1.75rem">Adhan times are displayed live on the homepage. Note: the homepage auto-calculates Adhan via the Muslim World League method — use the Adhan fields only for manual overrides. Iqamah times are always manual.</p>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1.25rem;margin-bottom:2rem">
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="inp-fajr">Fajr Adhan</label><input type="text" id="inp-fajr" placeholder="e.g. 05:15 AM" /><label style="font-size:0.68rem;font-weight:700;color:var(--gilt);text-transform:uppercase;letter-spacing:0.1em;display:block;margin:0.5rem 0 0.4rem" for="inp-iq-fajr">Fajr Iqamah</label><input type="text" id="inp-iq-fajr" placeholder="e.g. 05:30 AM" /></div>
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="inp-sunrise">Sunrise</label><input type="text" id="inp-sunrise" placeholder="e.g. 06:30 AM" /></div>
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="inp-dhuhr">Dhuhr Adhan</label><input type="text" id="inp-dhuhr" placeholder="e.g. 12:10 PM" /><label style="font-size:0.68rem;font-weight:700;color:var(--gilt);text-transform:uppercase;letter-spacing:0.1em;display:block;margin:0.5rem 0 0.4rem" for="inp-iq-dhuhr">Dhuhr Iqamah</label><input type="text" id="inp-iq-dhuhr" placeholder="e.g. 12:25 PM" /></div>
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="inp-asr">Asr Adhan</label><input type="text" id="inp-asr" placeholder="e.g. 03:30 PM" /><label style="font-size:0.68rem;font-weight:700;color:var(--gilt);text-transform:uppercase;letter-spacing:0.1em;display:block;margin:0.5rem 0 0.4rem" for="inp-iq-asr">Asr Iqamah</label><input type="text" id="inp-iq-asr" placeholder="e.g. 03:45 PM" /></div>
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="inp-maghrib">Maghrib Adhan</label><input type="text" id="inp-maghrib" placeholder="e.g. 06:15 PM" /><label style="font-size:0.68rem;font-weight:700;color:var(--gilt);text-transform:uppercase;letter-spacing:0.1em;display:block;margin:0.5rem 0 0.4rem" for="inp-iq-maghrib">Maghrib Iqamah</label><input type="text" id="inp-iq-maghrib" placeholder="e.g. 06:20 PM" /></div>
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="inp-isha">Isha Adhan</label><input type="text" id="inp-isha" placeholder="e.g. 07:30 PM" /><label style="font-size:0.68rem;font-weight:700;color:var(--gilt);text-transform:uppercase;letter-spacing:0.1em;display:block;margin:0.5rem 0 0.4rem" for="inp-iq-isha">Isha Iqamah</label><input type="text" id="inp-iq-isha" placeholder="e.g. 07:45 PM" /></div>
-                <div style="grid-column:1/-1"><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="inp-jumuah">Jumu'ah Time</label><input type="text" id="inp-jumuah" placeholder="e.g. 12:15 PM" /></div>
+              <h2 id="panel-prayers-heading" class="card-heading card-heading--tight">Update Prayer Timings</h2>
+              <p class="card-subtext panel-intro">Adhan times are displayed live on the homepage. Note: the homepage auto-calculates Adhan via the Muslim World League method — use the Adhan fields only for manual overrides. Iqamah times are always manual.</p>
+              <div class="field-grid">
+                <div><label class="field-label" for="inp-fajr">Fajr Adhan</label><input type="text" id="inp-fajr" placeholder="e.g. 05:15 AM" /><label class="field-label-accent" for="inp-iq-fajr">Fajr Iqamah</label><input type="text" id="inp-iq-fajr" placeholder="e.g. 05:30 AM" /></div>
+                <div><label class="field-label" for="inp-sunrise">Sunrise</label><input type="text" id="inp-sunrise" placeholder="e.g. 06:30 AM" /></div>
+                <div><label class="field-label" for="inp-dhuhr">Dhuhr Adhan</label><input type="text" id="inp-dhuhr" placeholder="e.g. 12:10 PM" /><label class="field-label-accent" for="inp-iq-dhuhr">Dhuhr Iqamah</label><input type="text" id="inp-iq-dhuhr" placeholder="e.g. 12:25 PM" /></div>
+                <div><label class="field-label" for="inp-asr">Asr Adhan</label><input type="text" id="inp-asr" placeholder="e.g. 03:30 PM" /><label class="field-label-accent" for="inp-iq-asr">Asr Iqamah</label><input type="text" id="inp-iq-asr" placeholder="e.g. 03:45 PM" /></div>
+                <div><label class="field-label" for="inp-maghrib">Maghrib Adhan</label><input type="text" id="inp-maghrib" placeholder="e.g. 06:15 PM" /><label class="field-label-accent" for="inp-iq-maghrib">Maghrib Iqamah</label><input type="text" id="inp-iq-maghrib" placeholder="e.g. 06:20 PM" /></div>
+                <div><label class="field-label" for="inp-isha">Isha Adhan</label><input type="text" id="inp-isha" placeholder="e.g. 07:30 PM" /><label class="field-label-accent" for="inp-iq-isha">Isha Iqamah</label><input type="text" id="inp-iq-isha" placeholder="e.g. 07:45 PM" /></div>
+                <div class="field-span-full"><label class="field-label" for="inp-jumuah">Jumu'ah Time</label><input type="text" id="inp-jumuah" placeholder="e.g. 12:15 PM" /></div>
               </div>
               <button onclick="saveAdminPrayers()" class="btn-primary">Save Prayer Times</button>
             </section>
             <section id="panel-events" class="admin-panel-section" aria-labelledby="panel-events-heading">
-              <h2 id="panel-events-heading" style="font-family:'Cormorant Garamond',serif;color:var(--text-primary);margin-bottom:1.5rem;font-size:1.3rem;font-weight:600">Add New Event</h2>
-              <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:2.5rem">
+              <h2 id="panel-events-heading" class="card-heading">Add New Event</h2>
+              <div class="field-stack field-stack--loose">
                 <input type="text" id="evt-title" placeholder="Event Title" aria-label="Event title" />
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem"><input type="text" id="evt-day" placeholder="Day (e.g. 25)" aria-label="Event day" /><input type="text" id="evt-month" placeholder="Month (e.g. AUG)" aria-label="Event month" /></div>
-                <input type="text" id="evt-time" placeholder="Time (e.g. After Asr)" aria-label="Event time" />
+                <div class="field-grid-2">
+                  <div><label class="field-label" for="evt-date">Date</label><input type="date" id="evt-date" aria-label="Event date" /></div>
+                  <div><label class="field-label" for="evt-time">Time</label><input type="text" id="evt-time" placeholder="e.g. After Asr" aria-label="Event time" /></div>
+                </div>
+                <div class="field-grid-2">
+                  <div><label class="field-label" for="evt-location">Location <span class="field-optional">(optional)</span></label><input type="text" id="evt-location" placeholder="e.g. Main Hall" aria-label="Event location" /></div>
+                  <div><label class="field-label" for="evt-category">Category</label><select id="evt-category" aria-label="Event category"><option value="general">Announcement</option><option value="lecture">Lecture</option><option value="fundraiser">Fundraiser</option><option value="youth">Youth</option><option value="class">Class</option></select></div>
+                </div>
                 <textarea id="evt-desc" rows="3" placeholder="Description…" aria-label="Event description"></textarea>
-                <button onclick="addAdminEvent()" class="btn-primary">Add Event</button>
+                <div>
+                  <label class="field-label">Photo <span class="field-optional">(optional)</span></label>
+                  <div class="upload-drop-area" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="event.preventDefault();this.classList.remove('dragover');document.getElementById('evt-file-input').files=event.dataTransfer.files;onEventFileChange(document.getElementById('evt-file-input'))">
+                    <input type="file" id="evt-file-input" accept="image/*" onchange="onEventFileChange(this)" aria-label="Choose event photo to upload" />
+                    <div class="upload-icon" aria-hidden="true"><svg class="icon upload-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17.5A4.5 4.5 0 0 1 8 8.6 5.5 5.5 0 0 1 18.7 10 4 4 0 0 1 18 17.5H7Z"/><path d="M12 12v6M9.5 14.5 12 12l2.5 2.5"/></svg></div>
+                    <span class="upload-label">Tap to choose a photo</span>
+                    <span class="upload-hint">or drag and drop · JPG, PNG, WEBP</span>
+                  </div>
+                  <div id="evt-preview" class="upload-preview" aria-live="polite"><img id="evt-preview-img" src="" alt="Photo preview" /><span id="evt-preview-name" class="upload-preview-name"></span></div>
+                  <div id="evt-progress-wrap" class="upload-progress-wrap" role="progressbar" aria-label="Upload progress"><div class="upload-progress-bar-track"><div id="evt-progress-fill" class="upload-progress-bar-fill"></div></div><div id="evt-progress-label" class="upload-progress-label">Uploading…</div></div>
+                </div>
+                <button id="evt-submit-btn" onclick="addAdminEvent()" class="btn-primary">Add Event</button>
               </div>
-              <h3 style="font-family:'Lato',sans-serif;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-muted);margin-bottom:0.75rem;font-weight:700">Current Events</h3>
+              <h3 class="section-subheading">Current Events</h3>
               <div id="admin-events-list" aria-live="polite"></div>
             </section>
             <section id="panel-gallery" class="admin-panel-section" aria-labelledby="panel-gallery-heading">
-              <h2 id="panel-gallery-heading" style="font-family:'Cormorant Garamond',serif;color:var(--text-primary);margin-bottom:0.35rem;font-size:1.3rem;font-weight:600">Upload Photo</h2>
-              <p style="color:var(--text-secondary);font-size:0.88rem;margin-bottom:1.5rem;line-height:1.65">Choose a photo — it will appear in the gallery immediately.</p>
-              <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:2.5rem">
+              <h2 id="panel-gallery-heading" class="card-heading card-heading--tight">Upload Photo</h2>
+              <p class="card-subtext panel-intro--secondary">Choose a photo — it will appear in the gallery immediately.</p>
+              <div class="field-stack field-stack--loose">
                 <div class="upload-drop-area" ondragover="event.preventDefault();this.classList.add('dragover')" ondragleave="this.classList.remove('dragover')" ondrop="event.preventDefault();this.classList.remove('dragover');document.getElementById('gal-file-input').files=event.dataTransfer.files;onGalleryFileChange(document.getElementById('gal-file-input'))">
                   <input type="file" id="gal-file-input" accept="image/*" onchange="onGalleryFileChange(this)" aria-label="Choose photo to upload" />
-                  <div class="upload-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:2.2rem;height:2.2rem"><path d="M7 17.5A4.5 4.5 0 0 1 8 8.6 5.5 5.5 0 0 1 18.7 10 4 4 0 0 1 18 17.5H7Z"/><path d="M12 12v6M9.5 14.5 12 12l2.5 2.5"/></svg></div>
+                  <div class="upload-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="upload-icon-svg"><path d="M7 17.5A4.5 4.5 0 0 1 8 8.6 5.5 5.5 0 0 1 18.7 10 4 4 0 0 1 18 17.5H7Z"/><path d="M12 12v6M9.5 14.5 12 12l2.5 2.5"/></svg></div>
                   <span class="upload-label">Tap to choose a photo</span>
                   <span class="upload-hint">or drag and drop · JPG, PNG, WEBP</span>
                 </div>
                 <div id="gal-preview" class="upload-preview" aria-live="polite"><img id="gal-preview-img" src="" alt="Photo preview" /><span id="gal-preview-name" class="upload-preview-name"></span></div>
                 <div id="gal-progress-wrap" class="upload-progress-wrap" role="progressbar" aria-label="Upload progress"><div class="upload-progress-bar-track"><div id="gal-progress-fill" class="upload-progress-bar-fill"></div></div><div id="gal-progress-label" class="upload-progress-label">Uploading…</div></div>
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="gal-caption">Caption <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label><input type="text" id="gal-caption" placeholder="e.g. Eid gathering 2025" /></div>
-                <div><label style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;display:block;margin-bottom:0.4rem" for="gal-category">Category</label><select id="gal-category"><option value="masjid">Masjid</option><option value="gatherings">Gatherings</option></select></div>
+                <div><label class="field-label" for="gal-caption">Caption <span class="field-optional">(optional)</span></label><input type="text" id="gal-caption" placeholder="e.g. Eid gathering 2025" /></div>
+                <div><label class="field-label" for="gal-category">Category</label><select id="gal-category"><option value="masjid">Masjid</option><option value="gatherings">Gatherings</option></select></div>
                 <button id="gal-upload-btn" onclick="uploadGalleryPhoto()" class="btn-primary">Upload Photo</button>
               </div>
-              <h3 style="font-family:'Lato',sans-serif;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-muted);margin-bottom:0.75rem;font-weight:700">Current Gallery</h3>
+              <h3 class="section-subheading">Current Gallery</h3>
               <div id="admin-gallery-list" aria-live="polite"></div>
             </section>
             <section id="panel-classes" class="admin-panel-section" aria-labelledby="panel-classes-heading">
-              <h2 id="panel-classes-heading" style="font-family:'Cormorant Garamond',serif;color:var(--text-primary);margin-bottom:1.5rem;font-size:1.3rem;font-weight:600">Register New Class</h2>
-              <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:2.5rem">
+              <h2 id="panel-classes-heading" class="card-heading">Register New Class</h2>
+              <div class="field-stack field-stack--loose">
                 <input type="text" id="cls-title" placeholder="Class Name" aria-label="Class name" />
                 <input type="text" id="cls-meta" placeholder="Schedule (e.g. Sat &amp; Sun · 09:00 AM)" aria-label="Class schedule" />
                 <textarea id="cls-desc" rows="3" placeholder="Description…" aria-label="Class description"></textarea>
                 <button onclick="addAdminClass()" class="btn-primary">Register Class</button>
               </div>
-              <h3 style="font-family:'Lato',sans-serif;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-muted);margin-bottom:0.75rem;font-weight:700">Registered Classes</h3>
+              <h3 class="section-subheading">Registered Classes</h3>
               <div id="admin-classes-list" aria-live="polite"></div>
             </section>
           </div>
